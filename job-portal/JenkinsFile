@@ -1,0 +1,57 @@
+pipeline {
+  agent any
+
+  tools {
+    maven 'Maven 3.x'   // configure in Jenkins global tools
+    jdk 'JDK 21'        // configure in Jenkins global tools
+  }
+
+  environment {
+    IMAGE_NAME = 'jobportal-app'
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Build & Test') {
+      steps {
+        sh 'mvn clean verify'
+      }
+    }
+
+    stage('Build Docker Image') {
+      steps {
+        sh "docker build -t ${IMAGE_NAME}:latest ."
+      }
+      when {
+        expression { return fileExists('Dockerfile') }
+      }
+    }
+
+    stage('Deploy Locally') {
+      steps {
+        sh 'docker-compose down || true'
+        sh 'docker-compose up -d'
+      }
+      when {
+        expression { return fileExists('docker-compose.yml') }
+      }
+    }
+  }
+
+  post {
+    success {
+      echo 'Build and tests completed successfully.'
+    }
+    failure {
+      echo 'Pipeline failed. Check logs.'
+    }
+    always {
+      cleanWs()
+    }
+  }
+}
